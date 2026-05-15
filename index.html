@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <!-- MOBİL İÇİN EN KRİTİK ETİKET: Ekranın zoomlanmasını ve kaymasını engeller -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TBL Sınavı - Dr. Sude</title>
+    <style>
+        /* === GENEL STİLLER VE ARAYÜZ === */
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+        
+        * { box-sizing: border-box; font-family: 'Poppins', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { 
+            margin: 0; background: #0f172a; color: #f8fafc; overflow: hidden; 
+            user-select: none; -webkit-user-select: none; 
+            touch-action: none; /* MOBİL: Sayfanın parmakla kaymasını tamamen engeller */
+        }
+        #app { display: flex; height: 100vh; flex-direction: row; }
+        
+        /* Yan Menü (Masaüstü) */
+        .sidebar { width: 280px; background: #1e293b; padding: 25px; display: flex; flex-direction: column; gap: 12px; border-right: 1px solid #334155; z-index: 100; box-shadow: 5px 0 15px rgba(0,0,0,0.3); }
+        .sidebar h1 { font-size: 1.2rem; color: #38bdf8; text-align: center; border-bottom: 1px solid #334155; padding-bottom: 15px; line-height: 1.4; margin-top: 0; }
+        .nav-btn { position: relative; background: #334155; color: white; border: none; padding: 14px; border-radius: 10px; cursor: pointer; transition: all 0.3s ease; text-align: left; font-size: 0.95rem; display: flex; align-items: center; gap: 10px; }
+        .nav-btn:hover { background: #475569; padding-left: 20px; }
+        .nav-btn.active { background: #38bdf8; color: #0f172a; font-weight: bold; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.4); padding-left: 20px; }
+        .status-dot { position: absolute; right: 15px; width: 10px; height: 10px; border-radius: 50%; background: #64748b; transition: 0.3s; }
+        .status-dot.done { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+
+        /* Bildirim Sistemi */
+        #toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        .toast { background: #22c55e; color: white; padding: 12px 20px; border-radius: 8px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transform: translateX(120%); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+        .toast.error { background: #ef4444; }
+        .toast.warning { background: #f59e0b; }
+        .toast.show { transform: translateX(0); }
+
+        /* Ana İçerik */
+        .main-content { flex: 1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .section { display: none; width: 100%; height: 100%; position: absolute; top: 0; left: 0; flex-direction: column; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.4s ease; padding-bottom: 20px; }
+        .section.active { display: flex; opacity: 1; animation: scaleUp 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes scaleUp { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        
+        h2 { margin: 0 0 10px 0; font-size: 1.5rem; text-align: center; }
+        .instruction { margin: 0 0 20px 0; font-size: 1rem; color: #94a3b8; text-align: center; max-width: 90%; line-height: 1.4; }
+
+        /* === GÖZ MUAYENESİ === */
+        #flashlight { position: fixed; width: 400px; height: 400px; background: radial-gradient(circle, rgba(255, 255, 230, 0.25) 0%, transparent 60%); pointer-events: none; z-index: 50; transform: translate(-50%, -50%); display: none; }
+        .eye-container { display: flex; gap: 80px; position: relative; }
+        .eye { width: 160px; height: 100px; background: #f8fafc; border-radius: 50% 50% 40% 40%; display: flex; justify-content: center; align-items: center; box-shadow: inset 0 0 25px rgba(0,0,0,0.5); overflow: hidden; transition: height 0.2s ease; }
+        .eye.squint { height: 40px; } 
+        .iris { width: 65px; height: 65px; background: radial-gradient(circle, #0284c7 0%, #082f49 100%); border-radius: 50%; display: flex; justify-content: center; align-items: center; transition: transform 0.1s; }
+        .pupil { width: 35px; height: 35px; background: #000; border-radius: 50%; transition: width 0.15s, height 0.15s; }
+
+        /* === SARGI === */
+        .sargi-wrapper { display: flex; flex-direction: column; align-items: center; gap: 15px; }
+        .progress-header { display: flex; justify-content: space-between; width: 260px; align-items: center; font-size: 0.85rem; }
+        .progress-container { width: 260px; height: 12px; background: #334155; border-radius: 10px; overflow: hidden; }
+        .progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #22c55e); transition: width 0.1s linear; }
+        .arm-wrapper { position: relative; width: 120px; height: 400px; background: linear-gradient(to right, #dca373, #e8b688, #dca373); border-radius: 60px; box-shadow: inset -10px 0 20px rgba(0,0,0,0.15); cursor: crosshair; }
+        #bandageCanvas { position: absolute; top: 0; left: -40px; width: 200px; height: 100%; z-index: 10; touch-action: none; }
+        .reset-btn { background: #ef4444; color: white; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+
+        /* === KBB === */
+        .kbb-container { position: relative; width: 100%; max-width: 400px; height: 350px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .mouth { width: 140px; height: 60px; background: #450a0a; border-radius: 50% 50% 20% 20%; position: relative; overflow: hidden; transition: all 0.4s; box-shadow: inset 0 20px 20px rgba(0,0,0,0.8), 0 0 0 8px #fca5a5; }
+        .mouth.open { height: 120px; border-radius: 40% 40% 50% 50%; background: #7f1d1d; }
+        .mouth.gag { animation: shake 0.4s infinite; background: #991b1b; } 
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+        .uvula { width: 20px; height: 15px; background: #ef4444; position: absolute; left: 50%; transform: translateX(-50%); top: 0; border-radius: 0 0 10px 10px; transition: height 0.4s, background 0.3s; }
+        .mouth.open .uvula { height: 40px; }
+        .mouth.gag .uvula { background: #b91c1c; height: 30px; }
+        .depressor { width: 35px; height: 160px; background: linear-gradient(to right, #fde047, #fef08a); border-radius: 15px; cursor: grab; position: absolute; bottom: 10px; right: 20px; box-shadow: -5px 5px 15px rgba(0,0,0,0.4); z-index: 20; display: flex; justify-content: center; padding-top: 15px; color: #b45309; font-weight: bold; writing-mode: vertical-rl; text-orientation: mixed; touch-action: none; }
+        .aaa-text { position: absolute; top: 10px; font-size: 2rem; color: #fca5a5; font-weight: bold; opacity: 0; transition: 0.3s; transform: translateY(10px) scale(0.8); pointer-events: none; }
+        .mouth.open ~ .aaa-text { opacity: 1; transform: translateY(0) scale(1); }
+        .mouth.gag ~ .aaa-text { color: #ef4444; }
+
+        /* === REFLEKS === */
+        .reflex-container { position: relative; width: 100%; max-width: 400px; height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .thigh { width: 100px; height: 140px; background: linear-gradient(to right, #dca373, #e8b688, #dca373); border-radius: 50px 50px 25px 25px; z-index: 2; position: relative; }
+        .knee-target { position: absolute; bottom: -10px; width: 50px; height: 50px; border-radius: 50%; border: 2px dashed rgba(56, 189, 248, 0.6); z-index: 3; left: 25px; }
+        .lower-leg { width: 80px; height: 180px; background: linear-gradient(to right, #dca373, #e8b688, #dca373); border-radius: 20px 20px 40px 40px; position: absolute; top: 130px; transform-origin: top center; z-index: 1; }
+        .foot { width: 90px; height: 50px; background: linear-gradient(to top, #dca373, #e8b688); border-radius: 20px 40px 20px 20px; position: absolute; bottom: 0; right: -10px; }
+        .hammer-wrapper { position: absolute; right: 10px; top: 30px; width: 80px; height: 160px; z-index: 20; display: flex; flex-direction: column; align-items: center; touch-action: none; cursor: grab; }
+        .hammer-head-hitbox { width: 70px; height: 35px; background: #ef4444; border-radius: 15px; position: relative; z-index: 2; }
+        .hammer-handle-part { width: 12px; height: 120px; background: #94a3b8; margin-top: -10px; border-radius: 0 0 10px 10px; z-index: 1; }
+        .screen-shake { animation: bigShake 0.4s; }
+
+        /* === KALP === */
+        .auscultation-container { position: relative; width: 100%; max-width: 400px; height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .chest { width: 240px; height: 300px; background: #e8b688; border-radius: 80px 80px 30px 30px; position: relative; border: 2px solid #dca373; overflow: hidden; }
+        .clavicle { position: absolute; top: 30px; width: 100%; height: 15px; border-top: 3px solid rgba(0,0,0,0.05); border-radius: 50%; }
+        .mitral-focus { position: absolute; bottom: 80px; right: 40px; width: 45px; height: 45px; border-radius: 50%; border: 2px dashed rgba(239, 68, 68, 0.4); display: flex; justify-content: center; align-items: center; }
+        .pulse-wave { width: 10px; height: 10px; background: rgba(239, 68, 68, 0.8); border-radius: 50%; position: absolute; opacity: 0; }
+        .mitral-focus.active .pulse-wave { animation: pulseHeart 1s infinite; }
+        .stethoscope { position: absolute; left: 10px; top: 50px; width: 55px; height: 55px; background: #334155; border-radius: 50%; border: 6px solid #94a3b8; cursor: grab; z-index: 20; touch-action: none; }
+
+        /* FİNAL MODAL */
+        #finalModal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 2000; backdrop-filter: blur(8px); padding: 20px; }
+        .modal-content { background: #1e293b; padding: 30px; border-radius: 20px; text-align: center; width: 100%; max-width: 450px; border: 2px solid #38bdf8; animation: dropIn 0.5s; }
+        .modal-content h2 { color: #22c55e; font-size: 1.8rem; }
+        .reward-box { background: #0f172a; padding: 15px; border-radius: 12px; margin: 20px 0; border: 1px dashed #38bdf8; font-size: 1rem; }
+        .reward-box strong { color: #fde047; font-size: 1.1rem; }
+        .close-btn { background: #38bdf8; color: #0f172a; border: none; padding: 12px 30px; border-radius: 8px; font-weight: bold; font-size: 1rem; }
+        #confettiCanvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1500; }
+
+        /* ========================================= */
+        /* === MOBİL UYUM (RESPONSIVE TASARIM) === */
+        /* ========================================= */
+        @media (max-width: 768px) {
+            #app { flex-direction: column; padding-bottom: 75px; /* Alt menü boşluğu */ }
+            
+            /* Yan menüyü ALT MENÜ'ye (Bottom Navigation) çevir */
+            .sidebar { 
+                position: fixed; bottom: 0; left: 0; width: 100%; height: 75px; 
+                flex-direction: row; justify-content: space-around; align-items: center; 
+                padding: 0 5px; border-right: none; border-top: 1px solid #334155; 
+                box-shadow: 0 -5px 15px rgba(0,0,0,0.5); z-index: 1000; 
+            }
+            .sidebar h1 { display: none; }
+            .nav-btn { flex: 1; flex-direction: column; justify-content: center; gap: 5px; padding: 5px; font-size: 0.65rem; border-radius: 0; background: transparent; text-align: center; }
+            .nav-btn:hover { background: transparent; padding: 5px; }
+            .nav-btn.active { background: rgba(56, 189, 248, 0.1); border-top: 3px solid #38bdf8; padding: 5px; box-shadow: none; border-radius: 10px 10px 0 0; }
+            .nav-btn span.emoji { font-size: 1.2rem; }
+            .status-dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; }
+
+            /* Ekranları küçült (Ölçekleme) */
+            h2 { font-size: 1.2rem; }
+            .instruction { font-size: 0.85rem; }
+            
+            .eye-container { gap: 30px; transform: scale(0.85); }
+            .sargi-wrapper { transform: scale(0.9); transform-origin: top; }
+            .kbb-container { transform: scale(0.85); margin-top: -20px; }
+            .reflex-container { transform: scale(0.8); transform-origin: top; margin-top: -10px; }
+            .auscultation-container { transform: scale(0.85); transform-origin: top; }
+            
+            #flashlight { width: 250px; height: 250px; }
+            
+            /* Bildirimleri üste merkeze al */
+            #toast-container { top: 10px; right: 10px; left: 10px; align-items: center; }
+            .toast { width: 100%; max-width: 350px; font-size: 0.85rem; padding: 10px 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="flashlight"></div>
+    <div id="toast-container"></div>
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- FİNAL SONUÇ MODALI -->
+    <div id="finalModal">
+        <div class="modal-content">
+            <h2>🎉 TBL Sınavı Başarıyla Tamamlandı!</h2>
+            <p>Tebrikler <strong>Dr. Sude</strong>! 5 İstasyonun tamamında kusursuz klinik beceriler sergilediniz.</p>
+            <div class="reward-box">
+                <strong>🎁 Başarı Ödülü:</strong><br><br>
+                Bu üstün performansın şerefine, <i>Furkan</i> ile birlikte harika bir <b>Magnolia</b> yemeye hak kazandın! 🧁🩺
+            </div>
+            <button class="close-btn" onclick="document.getElementById('finalModal').style.display='none'">Ödülü Kabul Et</button>
+        </div>
+    </div>
+
+    <div id="app">
+        <!-- ALT MENÜ (Mobilde) -->
+        <div class="sidebar">
+            <h1>Dr. Sude TBL SINAVI UZMANI</h1>
+            <button class="nav-btn active" onclick="switchTab('goz', this)">
+                <span class="emoji">👁️</span> <span>Göz</span> <div class="status-dot" id="dot-goz"></div>
+            </button>
+            <button class="nav-btn" onclick="switchTab('sargi', this)">
+                <span class="emoji">🩹</span> <span>Sargı</span> <div class="status-dot" id="dot-sargi"></div>
+            </button>
+            <button class="nav-btn" onclick="switchTab('kbb', this)">
+                <span class="emoji">👅</span> <span>KBB</span> <div class="status-dot" id="dot-kbb"></div>
+            </button>
+            <button class="nav-btn" onclick="switchTab('refleks', this)">
+                <span class="emoji">🔨</span> <span>Refleks</span> <div class="status-dot" id="dot-refleks"></div>
+            </button>
+            <button class="nav-btn" onclick="switchTab('kalp', this)">
+                <span class="emoji">🩺</span> <span>Kalp</span> <div class="status-dot" id="dot-kalp"></div>
+            </button>
+        </div>
+        
+        <div class="main-content" id="main-container">
+            <!-- 1. GÖZ -->
+            <div id="goz" class="section active">
+                <h2>Işık Refleksi</h2>
+                <p class="instruction">Feneri (parmağınızla) hastanın gözlerine yaklaştırın.</p>
+                <div class="eye-container">
+                    <div class="eye"><div class="iris"><div class="pupil"></div></div></div>
+                    <div class="eye"><div class="iris"><div class="pupil"></div></div></div>
+                </div>
+            </div>
+            
+            <!-- 2. SARGI -->
+            <div id="sargi" class="section">
+                <h2>Bandaj Uygulaması</h2>
+                <p class="instruction">Parmağınızla kolu sarın. Çok hızlı çekerseniz sargı kopar!</p>
+                <div class="sargi-wrapper">
+                    <div class="progress-header">
+                        <span>İlerleme:</span> <button class="reset-btn" onclick="resetBandage()">🔄 Sıfırla</button>
+                    </div>
+                    <div class="progress-container"><div class="progress-bar" id="bandage-progress"></div></div>
+                    <div class="arm-wrapper"><canvas id="bandageCanvas" width="200" height="400"></canvas></div>
+                </div>
+            </div>
+            
+            <!-- 3. KBB -->
+            <div id="kbb" class="section">
+                <h2>Orofarenks</h2>
+                <p class="instruction">Abeslangı ağza sürükleyin. Uzun tutarsanız öğürme başlar!</p>
+                <div class="kbb-container">
+                    <div class="mouth" id="mouth"><div class="uvula"></div></div>
+                    <div class="aaa-text" id="aaa-text">Aaaaaa!</div>
+                    <div class="depressor" id="depressor">ABESLANG</div>
+                </div>
+            </div>
+
+            <!-- 4. REFLEKS -->
+            <div id="refleks" class="section">
+                <h2>Patellar Refleks</h2>
+                <p class="instruction">Çekici dize (kesikli daireye) sürükleyip vurun. Hızınıza dikkat edin!</p>
+                <div class="reflex-container">
+                    <div class="thigh"><div class="knee-target" id="knee-target"></div></div>
+                    <div class="lower-leg" id="lower-leg"><div class="foot"></div></div>
+                    <div class="hammer-wrapper" id="hammer">
+                        <div class="hammer-head-hitbox" id="hammer-head"></div>
+                        <div class="hammer-handle-part"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. KALP -->
+            <div id="kalp" class="section">
+                <h2>Oskültasyon</h2>
+                <p class="instruction">Steteskopu gezdirerek <b>Mitral Odağı</b> bulun (2 sn dinleyin).</p>
+                <div class="auscultation-container">
+                    <div class="chest">
+                        <div class="clavicle"></div>
+                        <div class="mitral-focus" id="mitral-focus"><div class="pulse-wave"></div></div>
+                    </div>
+                    <div class="stethoscope" id="stethoscope"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // === MOBİL/DOKUNMATİK DESTEĞİ İÇİN YARDIMCI FONKSİYON ===
+        function getPos(e) {
+            if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            if (e.changedTouches && e.changedTouches.length > 0) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+            return { x: e.clientX, y: e.clientY };
+        }
+
+        function showToast(message, icon = "✅", type = "") {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`; toast.innerHTML = `<span>${icon}</span> <div>${message}</div>`;
+            container.appendChild(toast);
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 400); }, 3000);
+        }
+
+        const confettiCtx = document.getElementById('confettiCanvas').getContext('2d');
+        let confettis = [];
+        function fireConfetti() {
+            const cvs = document.getElementById('confettiCanvas');
+            cvs.width = window.innerWidth; cvs.height = window.innerHeight;
+            for(let i=0; i<100; i++) confettis.push({ x: cvs.width/2, y: cvs.height/2, vx: (Math.random()-0.5)*20, vy: (Math.random()-1)*20, size: Math.random()*8+4, color: `hsl(${Math.random()*360},100%,50%)` });
+            animateConfetti();
+        }
+        function animateConfetti() {
+            if(!confettis.length) return;
+            const cvs = document.getElementById('confettiCanvas');
+            confettiCtx.clearRect(0,0,cvs.width,cvs.height);
+            confettis.forEach((c, i) => {
+                c.x += c.vx; c.y += c.vy; c.vy += 0.5; 
+                confettiCtx.fillStyle = c.color; confettiCtx.beginPath(); confettiCtx.arc(c.x, c.y, c.size, 0, Math.PI*2); confettiCtx.fill();
+                if(c.y > cvs.height) confettis.splice(i, 1);
+            });
+            requestAnimationFrame(animateConfetti);
+        }
+
+        const states = { goz: false, sargi: false, kbb: false, refleks: false, kalp: false };
+        function checkOverallSuccess() {
+            if(Object.values(states).every(v=>v)) setTimeout(() => { document.getElementById('finalModal').style.display = 'flex'; fireConfetti(); }, 1000);
+        }
+        function markDone(id) { if(!states[id]) { states[id] = true; document.getElementById(`dot-${id}`).classList.add('done'); checkOverallSuccess(); } }
+
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active'); btn.classList.add('active');
+            document.getElementById('flashlight').style.display = tabId === 'goz' ? 'block' : 'none';
+        }
+        function isOverlap(r1, r2) { return !(r1.right < r2.left || r1.left > r2.right || r1.bottom < r2.top || r1.top > r2.bottom); }
+
+        // MOUSE & TOUCH EVENT BİRLEŞTİRİCİ
+        const addDragListeners = (el, down, move, up) => {
+            el.addEventListener('mousedown', down); el.addEventListener('touchstart', down, {passive: false});
+            document.addEventListener('mousemove', move); document.addEventListener('touchmove', move, {passive: false});
+            document.addEventListener('mouseup', up); document.addEventListener('touchend', up); document.addEventListener('touchcancel', up);
+        };
+
+        // === 1. GÖZ ===
+        const flashlight = document.getElementById('flashlight'), pupils = document.querySelectorAll('.pupil'), eyes = document.querySelectorAll('.eye'), irises = document.querySelectorAll('.iris');
+        let eyeTimer = null;
+        
+        // Fener mobil için sayfa yüklendiğinde ortada başlasın
+        flashlight.style.left = window.innerWidth/2 + 'px'; flashlight.style.top = window.innerHeight/3 + 'px';
+
+        const moveEye = (e) => {
+            if (!document.getElementById('goz').classList.contains('active')) return;
+            const pos = getPos(e);
+            flashlight.style.left = pos.x + 'px'; flashlight.style.top = pos.y + 'px';
+            let isLightFocused = false;
+
+            pupils.forEach((pupil, i) => {
+                const rect = pupil.parentElement.getBoundingClientRect(), cY = rect.top + rect.height/2, cX = rect.left + rect.width/2;
+                const dist = Math.hypot(pos.x - cX, pos.y - cY), angle = Math.atan2(pos.y - cY, pos.x - cX);
+                irises[i].style.transform = `translate(${Math.cos(angle)*Math.min(dist/10,10)}px, ${Math.sin(angle)*Math.min(dist/10,10)}px)`;
+                eyes[i].classList.toggle('squint', dist < 70);
+                
+                let size = 35; if (dist < 150) { size = 12 + (dist/150)*23; if(dist < 100) isLightFocused = true; }
+                pupil.style.width = size+'px'; pupil.style.height = size+'px';
+            });
+
+            if (isLightFocused && !states.goz) { if (!eyeTimer) eyeTimer = setTimeout(() => { markDone('goz'); showToast("Bilateral Işık Refleksi (+/+)", "👁️"); fireConfetti(); }, 1500); } 
+            else { clearTimeout(eyeTimer); eyeTimer = null; }
+        };
+        document.addEventListener('mousemove', moveEye); document.addEventListener('touchmove', moveEye, {passive: false});
+
+        // === 2. SARGI ===
+        const canvas = document.getElementById('bandageCanvas'), ctx = canvas.getContext('2d'), pBar = document.getElementById('bandage-progress');
+        let isDraw = false, bProg = 0, lX, lY, lTime;
+
+        window.resetBandage = () => { ctx.clearRect(0,0,canvas.width,canvas.height); bProg=0; pBar.style.width='0%'; pBar.style.background='linear-gradient(90deg, #38bdf8, #22c55e)'; showToast("Sargı sıfırlandı.", "🔄"); };
+
+        const setLast = (e) => { 
+            const r = canvas.getBoundingClientRect(), p = getPos(e); 
+            // Dokunmatik ekranda CSS scale sorunu yaşamamak için gerçek piksel oranı:
+            const sX = canvas.width / r.width, sY = canvas.height / r.height;
+            lX = (p.x - r.left)*sX; lY = (p.y - r.top)*sY; lTime = Date.now(); 
+        };
+
+        addDragListeners(canvas, 
+            (e) => { isDraw = true; setLast(e); },
+            (e) => {
+                if(!isDraw || !document.getElementById('sargi').classList.contains('active') || states.sargi) return;
+                const r = canvas.getBoundingClientRect(), p = getPos(e), sX = canvas.width/r.width, sY = canvas.height/r.height;
+                const x = (p.x - r.left)*sX, y = (p.y - r.top)*sY, dist = Math.hypot(x-lX, y-lY), speed = dist / (Date.now()-lTime);
+
+                if (speed > 5) { isDraw = false; pBar.style.background='#ef4444'; showToast("Sargı koptu!", "❌", "error"); setTimeout(resetBandage, 1500); return; }
+
+                ctx.lineWidth=45; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='rgba(240,244,248,0.95)'; ctx.shadowBlur=8; ctx.shadowColor='rgba(0,0,0,0.3)';
+                ctx.beginPath(); ctx.moveTo(lX, lY); ctx.lineTo(x, y); ctx.stroke();
+
+                if(dist>5) { bProg+=0.4; pBar.style.width=`${Math.min(bProg, 100)}%`; }
+                lX = x; lY = y; lTime = Date.now();
+                if(bProg>=100 && !states.sargi) { markDone('sargi'); showToast("Kompresyon Başarılı!", "🩹"); fireConfetti(); }
+            },
+            () => isDraw = false
+        );
+
+        // === 3. KBB ===
+        const dep = document.getElementById('depressor'), m = document.getElementById('mouth'), txt = document.getElementById('aaa-text');
+        let isDep = false, dOffX, dOffY, kbbT, gagT, isGag = false;
+
+        addDragListeners(dep,
+            (e) => { if (!document.getElementById('kbb').classList.contains('active')) return; isDep = true; const r = dep.getBoundingClientRect(), p = getPos(e); dOffX = p.x - r.left; dOffY = p.y - r.top; dep.style.transition='none'; },
+            (e) => {
+                if(!isDep) return; const p = getPos(e);
+                dep.style.position='fixed'; dep.style.left=(p.x - dOffX)+'px'; dep.style.top=(p.y - dOffY)+'px'; dep.style.bottom='auto'; dep.style.right='auto';
+                if (isOverlap(dep.getBoundingClientRect(), m.getBoundingClientRect())) {
+                    m.classList.add('open');
+                    if(!states.kbb && !kbbT && !isGag) kbbT = setTimeout(() => { if(!isGag){ markDone('kbb'); showToast("Orofarenks doğal.", "🩺"); fireConfetti(); } }, 1500);
+                    if(!gagT && !isGag) gagT = setTimeout(() => { isGag=true; m.classList.add('gag'); txt.innerText="ÖHÖ!"; showToast("Öğürme tetiklendi!", "⚠️", "warning"); clearTimeout(kbbT); }, 2500);
+                } else resetKBB();
+            },
+            () => { if(isDep) { isDep = false; dep.style.transition='transform 0.1s'; resetKBB(); } }
+        );
+        function resetKBB() { m.classList.remove('open','gag'); txt.innerText="Aaaaaa!"; clearTimeout(kbbT); clearTimeout(gagT); kbbT=null; gagT=null; isGag=false; }
+
+        // === 4. REFLEKS ===
+        const ham = document.getElementById('hammer'), hHead = document.getElementById('hammer-head'), kTar = document.getElementById('knee-target'), leg = document.getElementById('lower-leg');
+        let isHam = false, hOX, hOY, hT, hX, hY, cool = false;
+
+        addDragListeners(ham,
+            (e) => { if(cool || !document.getElementById('refleks').classList.contains('active')) return; isHam=true; const r = ham.getBoundingClientRect(), p=getPos(e); hOX = p.x - r.left; hOY = p.y - r.top; hT = Date.now(); hX = p.x; hY = p.y; ham.style.transition='none'; },
+            (e) => {
+                if(!isHam) return; const p = getPos(e);
+                ham.style.position='fixed'; ham.style.left=(p.x - hOX)+'px'; ham.style.top=(p.y - hOY)+'px'; ham.style.bottom='auto'; ham.style.right='auto';
+                
+                const now = Date.now(), diff = now - hT;
+                if(diff > 0) {
+                    const dist = Math.hypot(p.x - hX, p.y - hY), vel = dist / diff;
+                    if(isOverlap(hHead.getBoundingClientRect(), kTar.getBoundingClientRect()) && !cool) handleHit(vel);
+                    hX = p.x; hY = p.y; hT = now;
+                }
+            },
+            () => isHam = false
+        );
+
+        function handleHit(v) {
+            cool=true;
+            if(v < 0.6) { showToast("Yavaş vurdunuz.", "⚠️", "warning"); leg.style.transform=`rotate(-5deg)`; }
+            else if(v > 3.0) { showToast("Tekme yediniz!", "💥", "error"); leg.style.transition='transform 0.1s'; leg.style.transform=`rotate(-90deg)`; document.getElementById('main-container').classList.add('screen-shake'); setTimeout(()=>document.getElementById('main-container').classList.remove('screen-shake'),400); }
+            else { leg.style.transition='transform 0.3s'; leg.style.transform=`rotate(-45deg)`; if(!states.refleks) { markDone('refleks'); showToast("Refleks: Normoaktif (+2).", "🦵"); fireConfetti(); } }
+            setTimeout(() => { leg.style.transition='transform 0.5s'; leg.style.transform=`rotate(0deg)`; setTimeout(() => cool=false, 400); }, 500);
+        }
+
+        // === 5. KALP ===
+        const stet = document.getElementById('stethoscope'), mFoc = document.getElementById('mitral-focus');
+        let isSt = false, sOX, sOY, hTimer;
+
+        addDragListeners(stet,
+            (e) => { if(!document.getElementById('kalp').classList.contains('active')) return; isSt=true; const r=stet.getBoundingClientRect(), p=getPos(e); sOX = p.x-r.left; sOY = p.y-r.top; },
+            (e) => {
+                if(!isSt) return; const p = getPos(e);
+                stet.style.position='fixed'; stet.style.left=(p.x-sOX)+'px'; stet.style.top=(p.y-sOY)+'px';
+                
+                const sR = stet.getBoundingClientRect(), mR = mFoc.getBoundingClientRect();
+                if(Math.hypot((sR.left+sR.width/2)-(mR.left+mR.width/2), (sR.top+sR.height/2)-(mR.top+mR.height/2)) < 30) {
+                    mFoc.classList.add('active');
+                    if(!states.kalp && !hTimer) hTimer = setTimeout(()=>{ markDone('kalp'); showToast("Düzenli S1, S2 alındı.", "❤️"); fireConfetti(); }, 2000);
+                } else { mFoc.classList.remove('active'); clearTimeout(hTimer); hTimer=null; }
+            },
+            () => isSt = false
+        );
+    </script>
+</body>
+</html>
